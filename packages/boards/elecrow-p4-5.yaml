@@ -1,0 +1,198 @@
+# ESP Screens - Elecrow CrowPanel Advanced 5.0-inch ESP32-P4 HMI display, EXPERIMENTAL.
+# A 5.0-inch 800 x 480 IPS RGB panel with GT911 capacitive touch, on an ESP32-P4 with an ESP32-C6 for Wi-Fi.
+#
+# Built from Elecrow's own ESPHome example for the CrowPanel Advanced 5.0-inch P4 boards
+# (https://github.com/Elecrow-RD/-CrowPanel-Advanced-5inch-ESP32-P4-HMI-AI-Display-800x480-IPS-Touch-Screen).
+# The example was published for hardware V1.0 and V2.0; this board file targets the V2.0 wiring.
+#
+# The glass is 800 x 480 RGB driven over a parallel bus (mipi_rgb), not MIPI-DSI. The panel power and backlight
+# are controlled over the same I2C bus as the touch panel: the backlight is dimmable via an I2C device at 0x2F
+# (register 0x20, 0-100), and the panel uses the init sequence from Elecrow's example.
+#
+# A board file is the board's hardware, the facts the shared tree takes from it (its glass and its grid), and the
+# features it has; docs/PROFILES.md says how the files of a screen fit together, docs/ADDING_A_BOARD.md how a board
+# is added. Two entry files include this one: checkout/elecrowp45.yaml (a build on this computer) and
+# packages/elecrowp45.yaml (the package a screen builds from over GitHub).
+packages:
+  # What every ESP32-P4 screen shares: chip, PSRAM, Wi-Fi co-processor memory options and the panel watch sensors.
+  # The board file adds its own Wi-Fi wiring, I2C bus, panel and backlight below.
+  core: !include ../hardware/esp32p4-core.yaml
+  # The shared look, features and the GT911 touch controller part.
+  look: !include ../looks/standard.yaml
+  large_icons: !include ../features/large-icons.yaml
+  large_title: !include ../features/large-title.yaml
+  touch_panel: !include ../hardware/parts/gt911.yaml
+  touch: !include ../features/capacitive-touch.yaml
+  backlight: !include ../features/backlight.yaml
+  camera: !include ../features/camera.yaml
+  self_test: !include ../features/self-test.yaml
+  snapshot: !include ../features/snapshot.yaml
+
+substitutions:
+  # The key of this board file; the firmware reports it so ESP Screens knows what board a screen is.
+  BOARD_ID: "elecrowp45"
+  DEVICE_NAME: "elecrowp45-new"
+  DEVICE_FRIENDLY_NAME: "My Elecrow P4 5"
+
+  # The glass: the panel's own pixels and its density, 933 diagonal pixels over 5.0 inches.
+  PANEL_W: "800"
+  PANEL_H: "480"
+  DISPLAY_DPI: "186.590"
+  # The tile grid a screen starts with lying down; the editor changes it later within what the glass holds.
+  # Three by three, the same as the other 800 x 480 5-inch boards, keeps a tile about 34 x 14 mm.
+  GRID_COLS: "3"
+  GRID_ROWS: "3"
+  # Standing up: one column of five cards.
+  GRID_COLS_PORTRAIT: "1"
+  GRID_ROWS_PORTRAIT: "5"
+  # The ESP32-P4 has 32 MB of PSRAM, so the screen can hold many tiles and pages.
+  SCREEN_MAX_TILES: "256"
+  SCREEN_MAX_PAGES: "16"
+  SCREEN_MAX_BAR_ITEMS: "12"                   # a wider top bar where the glass has the width for it
+  LVGL_BUFFER_SIZE: "50%"                       # LVGL's draw buffer as a share of the screen, as on the other P4 boards
+
+  # The Wi-Fi link on this board's own pins (different from the Guition/Waveshare P4 wiring).
+  HOSTED_SDIO_FREQUENCY: "40MHz"
+  HOSTED_RESET_PIN: GPIO32
+  HOSTED_CMD_PIN: GPIO54
+  HOSTED_CLK_PIN: GPIO53
+  HOSTED_D0_PIN: GPIO52
+  HOSTED_D1_PIN: GPIO51
+  HOSTED_D2_PIN: GPIO50
+  HOSTED_D3_PIN: GPIO49
+
+  # The touch bus is also shared with the backlight controller.
+  TOUCH_SDA: GPIO45
+  TOUCH_SCL: GPIO46
+
+# ============================================================
+# No need to edit below this line.
+# ============================================================
+
+# The ESP32-P4 needs `mipi_rgb` on this board, which in Elecrow's example uses IDF experimental features.
+# Because ESPHome's package merge replaces a duplicated `esp32: framework:` block, the board file repeats the
+# P4 core framework options (execute_from_psram, sdkconfig_options) and adds the experimental flag.
+esp32:
+  variant: esp32p4
+  board: ${P4_EV_BOARD}
+  flash_size: 16MB
+  cpu_frequency: 360MHz
+  engineering_sample: '${ "true" if (CHIP_REVISION | int) < 300 else "false" }'
+  watchdog_timeout: 20s
+  framework:
+    advanced:
+      execute_from_psram: true
+      enable_idf_experimental_features: true
+    sdkconfig_options:
+      CONFIG_ESP_HOSTED_USE_MEMPOOL: "n"
+      CONFIG_ESP_HOSTED_DFLT_TASK_FROM_SPIRAM: "y"
+      CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM: "y"
+      CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS: "1"
+      CONFIG_COMPILER_OPTIMIZATION_PERF: "y"
+      CONFIG_ESP32P4_REV_MIN_300: '${ "y" if (CHIP_REVISION | int) == 300 else "n" }'
+      CONFIG_ESP32P4_REV_MIN_301: '${ "y" if (CHIP_REVISION | int) > 300 else "n" }'
+
+logger:
+  # The USB-C port goes through a USB-to-UART chip, not the chip's own USB, so logs go out over UART0.
+  hardware_uart: UART0
+
+# Elecrow's factory code turns on LDO3 at 2.5 V and LDO4 at 3.3 V; the ESPHome example leaves them to defaults,
+# but setting them explicitly matches the hardware reference.
+esp_ldo:
+  - channel: 3
+    voltage: 2.5V
+  - channel: 4
+    voltage: 3.3V
+
+# The P4 has no radio: an ESP32-C6 beside it does the Wi-Fi over a four-bit SDIO bus.
+esp32_hosted:
+  variant: esp32c6
+  reset_pin: ${HOSTED_RESET_PIN}
+  cmd_pin: ${HOSTED_CMD_PIN}
+  clk_pin: ${HOSTED_CLK_PIN}
+  d0_pin: ${HOSTED_D0_PIN}
+  d1_pin: ${HOSTED_D1_PIN}
+  d2_pin: ${HOSTED_D2_PIN}
+  d3_pin: ${HOSTED_D3_PIN}
+  active_high: true
+  sdio_frequency: ${HOSTED_SDIO_FREQUENCY}
+
+# The GT911 and the backlight controller share this bus.
+i2c:
+  id: touch_bus
+  sda: ${TOUCH_SDA}
+  scl: ${TOUCH_SCL}
+  frequency: 400kHz
+  scan: true
+
+# The backlight is dimmable over I2C: register 0x20 on device 0x2F takes 0-100.
+output:
+  - platform: template
+    id: gpio_backlight_pwm
+    type: float
+    write_action:
+      - lambda: |-
+          uint8_t brightness = static_cast<uint8_t>(state * 100.0f);
+          uint8_t cmd[2] = {0x20, brightness};
+          id(touch_bus).write(0x2F, cmd, 2);
+
+# The GT911's reset and interrupt lines, and its range in panel pixels.
+touchscreen:
+  - id: !extend ts_touch
+    reset_pin: GPIO36
+    interrupt_pin: GPIO42
+    calibration:
+      x_min: 0
+      x_max: ${PANEL_W}
+      y_min: 0
+      y_max: ${PANEL_H}
+
+# The RGB panel, using Elecrow's pins, timings and init sequence from their ESPHome example.
+display:
+  - platform: mipi_rgb
+    id: my_display
+    model: custom
+    dimensions:
+      width: ${PANEL_W}
+      height: ${PANEL_H}
+    color_order: RGB
+    update_interval: never
+    auto_clear_enabled: false
+    pclk_frequency: 16MHz
+    pclk_inverted: true
+    de_pin:
+      number: 2
+    hsync_pin:
+      number: 40
+    vsync_pin:
+      number: 41
+    pclk_pin: 3
+    hsync_back_porch: 4
+    hsync_front_porch: 8
+    hsync_pulse_width: 8
+    vsync_back_porch: 4
+    vsync_front_porch: 8
+    vsync_pulse_width: 8
+    data_pins:
+      red:
+        - 19         # r3
+        - 18         # r4
+        - 17         # r5
+        - 16         # r6
+        - 15         # r7
+      blue:
+        - 8          # b3
+        - 7          # b4
+        - 6          # b5
+        - 5          # b6
+        - 4          # b7
+      green:
+        - 14         # g2
+        - 13         # g3
+        - 12         # g4
+        - 11         # g5
+        - 10         # g6
+        - 9          # g7
+    init_sequence:
+      - [0x01]
+      - [0x3A, 0x66]

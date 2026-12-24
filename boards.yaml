@@ -214,6 +214,14 @@ crowpanel101:
   # Its extras under Screen settings, in this order (docs/SETTINGS.md, "A board's own settings").
   settings: [media_player, microphone, call_ringtone, do_not_disturb, call_voice_switching]
 
+elecrowp45:
+  file: elecrow-p4-5.yaml
+  name: Elecrow
+  model: CrowPanel Advanced 5.0 ESP32-P4
+  status: experimental
+  # Elecrow's CrowPanel Advanced 5.0-inch 800 x 480 RGB panel with an ESP32-P4 and hosted ESP32-C6 Wi-Fi.
+  # The board file follows Elecrow's V2.0 ESPHome example; audio is not yet configured.
+
 waveshare4v4:
   file: waveshare-esp32s3-4v4.yaml
   name: Waveshare
