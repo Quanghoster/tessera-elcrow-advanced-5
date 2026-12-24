@@ -1,0 +1,39 @@
+# Light. Home Assistant: homeassistant/components/light.
+# Home Assistant's own facts for it (flags, actions) come from its source: catalogue/_ha.json (tools/read_ha_source.py).
+# docs/CATALOGUE.md says what every key means.
+domain: light
+shelf: wide                 # the size the library shows it at
+memory: {bytes: 160, extras: true}
+displays:
+  standard: {}
+  watch: {}
+  # The card filled with the lamp's light, as far as it is dimmed (module scene_tiles, docs/SCENES.md); the standard tile
+  # on any other screen.
+  glow:
+    screen: {feature: light_glow, else: standard}
+# A tile that grows suggests the brightness slider, else the switch.
+grow: [brightness, toggle]
+# The library shows it filled with its light too, beside its usual tiles.
+beside: glow
+controls:
+  toggle:
+    needs: {actions: [light.toggle]}
+  brightness:
+    needs: {actions: [{action: light.turn_on, field: brightness_pct}]}
+  # The tile's own presets (module light_presets, docs/LIGHT_PRESETS.md): round keys that each set the light to a colour
+  # or white shade and a brightness chosen in the editor, as Home Assistant's favourite colours in its more-info dialog.
+  # Laid out by the card's room, a card of one cell included, by a screen that says light_presets; any other screen
+  # draws the brightness slider.
+  presets:
+    needs: {actions: [{action: light.turn_on, field: brightness_pct}]}
+    screen: {feature: light_presets, else: brightness}
+    room: {feature: light_presets}
+  # Both: the brightness slider with the presets under it, on a card with a second row for them.
+  brightness_presets:
+    of: [brightness, presets]
+    rows: 2
+    screen: {feature: light_presets, else: brightness}
+    one_row: presets
+inline:
+  control: brightness
+  needs: {actions: [{action: light.turn_on, field: brightness_pct}]}
